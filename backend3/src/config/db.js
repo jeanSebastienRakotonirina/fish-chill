@@ -1,12 +1,18 @@
 const mongoose = require('mongoose');
 
 const connectDB = async () => {
+  if (mongoose.connection.readyState >= 1) {
+    return; // already connected
+  }
+
   try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/fishchill');
-    console.log(`MongoDB connecté: ${conn.connection.host}`);
+    const conn = await mongoose.connect(process.env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 5000,
+    });
+    console.log(`MongoDB connected: ${conn.connection.host}`);
   } catch (error) {
-    console.error(`Erreur MongoDB: ${error.message}`);
-    process.exit(1);
+    console.error(`MongoDB error: ${error.message}`);
+    throw error; // let the request fail instead of killing the process
   }
 };
 
