@@ -1,0 +1,77 @@
+# Ports hôtes : 3100 (backend), 5180 (frontend), 27019 (mongo), 1884/9002 (mqtt)
+# Services préfixés fishchill-*
+
+services:
+  fishchill-backend:
+    build:
+      context: ../backend3
+      dockerfile: ../docker/Dockerfile.backend
+    container_name: fishchill-backend
+    ports:
+      - "3100:3000"
+    env_file:
+      - ../backend3/.env
+    environment:
+      - PORT=3000
+      - MONGODB_URI=mongodb://fishchill-mongo:27017/fishchill
+      - MQTT_BROKER=mqtt://fishchill-mqtt:1883
+      - NODE_ENV=development
+    depends_on:
+      - fishchill-mongo
+      - fishchill-mqtt
+    volumes:
+      - ../backend3:/app
+      - /app/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    restart: unless-stopped
+
+  fishchill-frontend:
+    build:
+      context: ../frontend3
+      dockerfile: ../docker/Dockerfile.frontend
+    container_name: fishchill-frontend
+    ports:
+      - "5180:5173"
+    environment:
+      - VITE_PROXY_TARGET=http://fishchill-backend:3000
+    depends_on:
+      - fishchill-backend
+    volumes:
+      - ../frontend3:/app
+      - /app/node_modules
+    restart: unless-stopped
+
+  fishchill-mongo:
+    image: mongo:7.0
+    container_name: fishchill-mongo
+    ports:
+      - "27019:27017"
+    volumes:
+      - fishchill_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  fishchill-mqtt:
+    image: eclipse-mosquitto:2
+    container_name: fishchill-mqtt
+    ports:
+      - "1884:1883"
+      - "9002:9001"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - fishchill_mqtt_data:/mosquitto/data
+    restart: unless-stopped
+
+volumes:
+  fishchill_mongo_data:
+  fishchill_mqtt_data:
